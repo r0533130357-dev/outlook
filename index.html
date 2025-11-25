@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+  <meta charset="UTF-8">
+  <title>שליחת מייל ל-Outlook</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f0f2f5;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      direction: rtl;
+    }
+
+    form {
+      background-color: #ffffff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      max-width: 500px;
+      width: 100%;
+    }
+
+    h1 { text-align: center; color: #333; }
+
+    label {
+      display: block;
+      margin-bottom: 10px;
+      font-weight: bold;
+      color: #444;
+    }
+
+    input[type="text"],
+    textarea,
+    input[type="file"] {
+      width: 100%;
+      padding: 10px;
+      margin-top: 5px;
+      margin-bottom: 20px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+
+    textarea { resize: vertical; }
+
+    button {
+      width: 100%;
+      background-color: #0078D4;
+      color: white;
+      border: none;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    button:hover { background-color: #005a9e; }
+
+    #message {
+      text-align: center;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+
+    #message.success { color: green; }
+    #message.error { color: red; }
+  </style>
+</head>
+<body>
+  <form id="mailForm">
+    <h1>שליחת מייל ל-Outlook</h1>
+
+    <label for="subject">נושא המייל:</label>
+    <input type="text" id="subject" required>
+
+    <label for="recipients">נמענים (מופרדים בפסיקים):</label>
+    <input type="text" id="recipients" required>
+
+    <label for="body">גוף ההודעה:</label>
+    <textarea id="body" rows="6" required></textarea>
+
+    <label for="attachment">קובץ מצורף:</label>
+    <input type="file" id="attachment">
+
+    <button type="submit">שלח ל-Outlook</button>
+    <div id="message"></div>
+  </form>
+
+  <script>
+    const form = document.getElementById('mailForm');
+    const messageDiv = document.getElementById('message');
+    const attachmentInput = document.getElementById('attachment');
+
+    // פונקציה לבדוק תקינות מייל
+    function isValidEmail(email) {
+      const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      return regex.test(email);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      messageDiv.textContent = "";
+      messageDiv.className = "";
+
+      const subject = document.getElementById('subject').value.trim();
+      const recipients = document.getElementById('recipients').value
+                         .split(',')
+                         .map(r => r.trim())
+                         .filter(r => r.length > 0);
+      const body = document.getElementById('body').value.trim();
+      const attachment = attachmentInput.files[0];
+
+      if (!subject || recipients.length === 0 || !body) {
+        messageDiv.textContent = "נא למלא את כל השדות החובה.";
+        messageDiv.className = "error";
+        return;
+      }
+
+      // בדיקה של תקינות כל כתובת
+      for (let email of recipients) {
+        if (!isValidEmail(email)) {
+          messageDiv.textContent = `כתובת לא תקינה: ${email}`;
+          messageDiv.className = "error";
+          return;
+        }
+      }
+
+      const formData = new FormData();
+      formData.append('subject', subject);
+      formData.append('recipients', JSON.stringify(recipients));
+      formData.append('body', body);
+      if (attachment) formData.append('attachment', attachment);
+
+      try {
+        const response = await fetch('http://localhost:7232/sendMail', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (response.ok) {
+          messageDiv.textContent = "הטויטות נפתחו בהצלחה!";
+          messageDiv.className = "success";
+          form.reset();
+        } else {
+          throw new Error("שגיאה בשרת ה-Helper App");
+        }
+      } catch (error) {
+        console.error(error);
+        messageDiv.textContent = "אירעה שגיאה בשליחת המייל.";
+        messageDiv.className = "error";
+      }
+    });
+  </script>
+</body>
+</html>
